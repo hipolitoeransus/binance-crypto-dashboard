@@ -1,0 +1,14 @@
+{
+  "name": "binance-crypto-dashboard",
+  "version": "1.0.0",
+  "description": "Dashboard web de análisis técnico para criptomonedas con datos de Binance API",
+  "main": "app.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "dev": "python -m http.server 8765"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs"
+}

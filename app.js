@@ -39,6 +39,14 @@ let currentSymbol = 'BTCUSDT';
 let cmpMode = 'pct';
 let cmpSlots = ['BTCUSDT', 'ETHUSDT'];
 
+// Indicators state
+let activeIndicators = {
+  rsi: true,
+  ema20: true,
+  ema50: true
+};
+let lastPriceData = null;
+
 // Heatmap state
 let hmSymbol = 'BTCUSDT';
 let activeLevs = new Set(LEVERAGES);
@@ -57,6 +65,7 @@ const symbolSelect = document.getElementById('symbolSelect');
 const refreshBtn = document.getElementById('refreshBtn');
 const priceLoader = document.getElementById('priceLoader');
 const volLoader = document.getElementById('volLoader');
+const rsiAlert = document.getElementById('rsiAlert');
 const lastUpdate = document.getElementById('lastUpdate');
 const valPrice = document.getElementById('valPrice');
 const valChange = document.getElementById('valChange');
@@ -169,27 +178,184 @@ function chartOpts(yPos, yFmt, tooltipFmt, borderColor) {
 }
 
 // ════════════════════════════════════════════
+//  CALCULATIONS (Indicators)
+// ════════════════════════════════════════════
+
+function calcEMA(data, period) {
+  const k = 2 / (period + 1);
+  let ema = [data[0]];
+  for (let i = 1; i < data.length; i++) {
+    ema.push(data[i] * k + ema[i - 1] * (1 - k));
+  }
+  return ema;
+}
+
+function calcRSI(data, period = 14) {
+  let rsi = new Array(data.length).fill(null);
+  if (data.length <= period) return rsi;
+
+  let gains = 0;
+  let losses = 0;
+
+  for (let i = 1; i <= period; i++) {
+    const diff = data[i] - data[i - 1];
+    if (diff >= 0) gains += diff;
+    else losses -= diff;
+  }
+
+  let avgGain = gains / period;
+  let avgLoss = losses / period;
+  rsi[period] = 100 - (100 / (1 + avgGain / (avgLoss || 1)));
+
+  for (let i = period + 1; i < data.length; i++) {
+    const diff = data[i] - data[i - 1];
+    const gain = diff >= 0 ? diff : 0;
+    const loss = diff < 0 ? -diff : 0;
+
+    avgGain = (avgGain * (period - 1) + gain) / period;
+    avgLoss = (avgLoss * (period - 1) + loss) / period;
+    rsi[i] = 100 - (100 / (1 + avgGain / (avgLoss || 1)));
+  }
+  return rsi;
+}
+
+function checkRsiAlert(rsiData) {
+  if (!rsiAlert) return;
+  const lastRsi = rsiData.filter(v => v !== null).pop();
+  if (!lastRsi) {
+    rsiAlert.classList.add('hidden');
+    return;
+  }
+
+  if (lastRsi >= 70) {
+    rsiAlert.textContent = `Atención: RSI en ${lastRsi.toFixed(2)} (Sobrecompra). Posible corrección bajista.`;
+    rsiAlert.className = 'rsi-alert overbought';
+    rsiAlert.classList.remove('hidden');
+  } else if (lastRsi <= 30) {
+    rsiAlert.textContent = `Atención: RSI en ${lastRsi.toFixed(2)} (Sobreventa). Posible rebote alcista.`;
+    rsiAlert.className = 'rsi-alert oversold';
+    rsiAlert.classList.remove('hidden');
+  } else {
+    rsiAlert.classList.add('hidden');
+  }
+}
+
+// ════════════════════════════════════════════
 //  SINGLE CHARTS
 // ════════════════════════════════════════════
 
 function buildPriceChart(labels, prices) {
   const ctx = document.getElementById('priceChart').getContext('2d');
+
+  const datasets = [];
+
+  // Main Price Line
   const grad = ctx.createLinearGradient(0, 0, 0, 320);
   grad.addColorStop(0, 'rgba(240,185,11,0.28)');
   grad.addColorStop(0.6, 'rgba(240,185,11,0.05)');
   grad.addColorStop(1, 'rgba(240,185,11,0)');
+
+  datasets.push({
+    label: 'Precio cierre',
+    data: prices,
+    borderColor: '#f0b90b',
+    borderWidth: 2.5,
+    pointBackgroundColor: '#f0b90b',
+    pointRadius: 3,
+    pointHoverRadius: 6,
+    fill: true,
+    backgroundColor: grad,
+    tension: 0.35,
+    yAxisID: 'y'
+  });
+
+  // EMA Indicators
+  if (activeIndicators.ema20) {
+    datasets.push({
+      label: 'EMA 20',
+      data: calcEMA(prices, 20),
+      borderColor: '#818cf8',
+      borderWidth: 1.5,
+      pointRadius: 0,
+      fill: false,
+      tension: 0.35,
+      yAxisID: 'y'
+    });
+  }
+
+  if (activeIndicators.ema50) {
+    datasets.push({
+      label: 'EMA 50',
+      data: calcEMA(prices, 50),
+      borderColor: '#f472b6',
+      borderWidth: 1.5,
+      pointRadius: 0,
+      fill: false,
+      tension: 0.35,
+      yAxisID: 'y'
+    });
+  }
+
+  // RSI Indicator
+  if (activeIndicators.rsi) {
+    const rsiValues = calcRSI(prices, 14);
+    datasets.push({
+      label: 'RSI (14)',
+      data: rsiValues,
+      borderColor: '#1adba2',
+      borderWidth: 1.5,
+      pointRadius: 0,
+      fill: false,
+      tension: 0.35,
+      yAxisID: 'yRsi'
+    });
+    checkRsiAlert(rsiValues);
+  } else {
+    if (rsiAlert) rsiAlert.classList.add('hidden');
+  }
+
   if (priceChartInst) priceChartInst.destroy();
   priceChartInst = new Chart(ctx, {
     type: 'line',
-    data: {
-      labels, datasets: [{
-        label: 'Precio cierre', data: prices,
-        borderColor: '#f0b90b', borderWidth: 2.5,
-        pointBackgroundColor: '#f0b90b', pointRadius: 3, pointHoverRadius: 6,
-        fill: true, backgroundColor: grad, tension: 0.35,
-      }]
+    data: { labels, datasets },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      interaction: { mode: 'index', intersect: false },
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          backgroundColor: TIPBG,
+          borderColor: 'rgba(255,255,255,0.1)',
+          borderWidth: 1,
+          padding: 14,
+          titleColor: '#e8eaf0',
+          callbacks: {
+            label: (ctx) => {
+              const label = ctx.dataset.label;
+              const val = ctx.parsed.y;
+              if (label === 'RSI (14)') return ` RSI: ${val.toFixed(2)}`;
+              return ` ${label}: ${fmtPrice(val)}`;
+            }
+          },
+        },
+      },
+      scales: {
+        x: { grid: { color: GRID }, ticks: { maxTicksLimit: 8, color: '#6b7591' } },
+        y: {
+          position: 'right',
+          grid: { color: GRID },
+          ticks: { color: '#6b7591', callback: v => fmtPrice(v) }
+        },
+        yRsi: {
+          display: activeIndicators.rsi,
+          position: 'left',
+          min: 0, max: 100,
+          grid: { display: false },
+          ticks: { color: '#1adba2', stepSize: 30, callback: v => v }
+        }
+      },
     },
-    options: chartOpts('right', v => fmtPrice(v), ctx => ' ' + fmtPrice(ctx.parsed.y), '#f0b90b'),
   });
 }
 
@@ -241,8 +407,13 @@ async function loadSingle(symbol) {
   try {
     const [klines, ticker] = await Promise.all([fetchKlines(symbol), fetchTicker(symbol)]);
     const recent = klines.slice(-DAYS);
-    buildPriceChart(recent.map(k => fmtDate(k[0])), recent.map(k => parseFloat(k[4])));
-    buildVolChart(recent.map(k => fmtDate(k[0])), recent.map(k => parseFloat(k[7])));
+    const labels = recent.map(k => fmtDate(k[0]));
+    const prices = recent.map(k => parseFloat(k[4]));
+
+    lastPriceData = { labels, prices };
+
+    buildPriceChart(labels, prices);
+    buildVolChart(labels, recent.map(k => parseFloat(k[7])));
     updateStats(klines, ticker);
     lastUpdate.textContent = `Actualizado: ${new Date().toLocaleTimeString('es-ES')}`;
   } catch (err) {
@@ -990,6 +1161,19 @@ Chart.prototype.update = function (...args) {
   if (id === 'cmpPriceChart') hideLoader(cmpPriceLoader);
   if (id === 'cmpVolChart') hideLoader(cmpVolLoader);
 };
+
+// Events Indicators
+document.querySelectorAll('.indicator-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const ind = btn.dataset.ind;
+    activeIndicators[ind] = !activeIndicators[ind];
+    btn.classList.toggle('active', activeIndicators[ind]);
+
+    if (lastPriceData) {
+      buildPriceChart(lastPriceData.labels, lastPriceData.prices);
+    }
+  });
+});
 
 // Resize handler para el heatmap
 window.addEventListener('resize', () => {

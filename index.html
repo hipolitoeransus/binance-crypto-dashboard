@@ -89,11 +89,19 @@
                     <h2 class="chart-title">Cotización — últimos 30 días</h2>
                     <span class="chart-sub" id="priceLabel">Precio de cierre (USDT)</span>
                 </div>
+                <!-- RSI Alert container -->
+                <div id="rsiAlert" class="rsi-alert hidden"></div>
                 <div class="chart-wrap">
                     <canvas id="priceChart"></canvas>
                     <div class="loader" id="priceLoader">
                         <div class="spinner"></div><span>Cargando…</span>
                     </div>
+                </div>
+                <div class="indicator-controls">
+                    <span class="indicator-label">Indicadores:</span>
+                    <button id="toggleRsi" class="indicator-btn active" data-ind="rsi">RSI (14)</button>
+                    <button id="toggleEma20" class="indicator-btn active" data-ind="ema20">EMA 20</button>
+                    <button id="toggleEma50" class="indicator-btn active" data-ind="ema50">EMA 50</button>
                 </div>
             </section>
 

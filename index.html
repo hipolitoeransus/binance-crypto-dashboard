@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Binance — Gráfico 30 días</title>
+    <meta name="description" content="Cotización, volumen y comparativa de criptomonedas — últimos 30 días" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap"
+        rel="stylesheet" />
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.2/dist/chart.umd.min.js"></script>
+    <link rel="stylesheet" href="style.css" />
+</head>
+
+<body>
+    <div class="bg-glow"></div>
+
+    <header class="header">
+        <div class="logo">
+            <span class="logo-icon">◈</span>
+            <span class="logo-text">Cripto<strong>Charts</strong></span>
+        </div>
+        <div class="badge">API en vivo · Binance</div>
+    </header>
+
+    <main class="main">
+
+        <!-- ── TAB NAV ── -->
+        <nav class="tab-nav" role="tablist">
+            <button class="tab-btn active" data-tab="single" role="tab" aria-selected="true">
+                <span class="tab-icon">📈</span> Análisis individual
+            </button>
+            <button class="tab-btn" data-tab="compare" role="tab" aria-selected="false">
+                <span class="tab-icon">⚖️</span> Comparativa
+            </button>
+            <button class="tab-btn" data-tab="heatmap" role="tab" aria-selected="false">
+                <span class="tab-icon">🔥</span> Mapa de liquidaciones
+            </button>
+        </nav>
+
+        <!-- ════════════════════════════════════════════
+             TAB 1 — ANÁLISIS INDIVIDUAL
+        ════════════════════════════════════════════ -->
+        <div id="tab-single" class="tab-panel active">
+
+            <section class="controls">
+                <div class="select-wrapper">
+                    <label for="symbolSelect">Par</label>
+                    <select id="symbolSelect">
+                        <option value="BTCUSDT">BTC / USDT</option>
+                        <option value="ETHUSDT">ETH / USDT</option>
+                        <option value="BNBUSDT">BNB / USDT</option>
+                        <option value="SOLUSDT">SOL / USDT</option>
+                        <option value="XRPUSDT">XRP / USDT</option>
+                        <option value="ADAUSDT">ADA / USDT</option>
+                        <option value="DOGEUSDT">DOGE / USDT</option>
+                        <option value="AVAXUSDT">AVAX / USDT</option>
+                    </select>
+                </div>
+                <button id="refreshBtn" class="refresh-btn" title="Actualizar datos">
+                    <span class="btn-icon">⟳</span> Actualizar
+                </button>
+            </section>
+
+            <section class="stats" id="statsBar">
+                <div class="stat-card">
+                    <span class="stat-label">Precio actual</span>
+                    <span class="stat-value" id="valPrice">—</span>
+                    <span class="stat-change" id="valChange">—</span>
+                </div>
+                <div class="stat-card">
+                    <span class="stat-label">Máximo 30d</span>
+                    <span class="stat-value" id="valHigh">—</span>
+                </div>
+                <div class="stat-card">
+                    <span class="stat-label">Mínimo 30d</span>
+                    <span class="stat-value" id="valLow">—</span>
+                </div>
+                <div class="stat-card">
+                    <span class="stat-label">Vol. promedio 24h</span>
+                    <span class="stat-value" id="valVol">—</span>
+                </div>
+            </section>
+
+            <section class="chart-card">
+                <div class="chart-header">
+                    <h2 class="chart-title">Cotización — últimos 30 días</h2>
+                    <span class="chart-sub" id="priceLabel">Precio de cierre (USDT)</span>
+                </div>
+                <div class="chart-wrap">
+                    <canvas id="priceChart"></canvas>
+                    <div class="loader" id="priceLoader">
+                        <div class="spinner"></div><span>Cargando…</span>
+                    </div>
+                </div>
+            </section>
+
+            <section class="chart-card">
+                <div class="chart-header">
+                    <h2 class="chart-title">Volumen de ventas — últimos 30 días</h2>
+                    <span class="chart-sub" id="volLabel">Volumen quote (USDT)</span>
+                </div>
+                <div class="chart-wrap">
+                    <canvas id="volumeChart"></canvas>
+                    <div class="loader" id="volLoader">
+                        <div class="spinner"></div><span>Cargando…</span>
+                    </div>
+                </div>
+            </section>
+        </div><!-- /tab-single -->
+
+        <!-- ════════════════════════════════════════════
+             TAB 2 — COMPARATIVA
+        ════════════════════════════════════════════ -->
+        <div id="tab-compare" class="tab-panel">
+
+            <section class="cmp-controls">
+                <div class="cmp-pairs" id="cmpPairs"></div>
+                <div class="cmp-actions">
+                    <button id="addPairBtn" class="ghost-btn">＋ Añadir par</button>
+                    <button id="cmpRefreshBtn" class="refresh-btn">
+                        <span class="btn-icon">⟳</span> Comparar
+                    </button>
+                </div>
+            </section>
+
+            <section class="cmp-mode-bar">
+                <span class="cmp-mode-label">Vista:</span>
+                <div class="mode-pills">
+                    <button class="pill active" data-mode="pct">% cambio (normalizado)</button>
+                    <button class="pill" data-mode="price">Precio absoluto</button>
+                </div>
+            </section>
+
+            <div class="cmp-legend" id="cmpLegend"></div>
+
+            <section class="chart-card">
+                <div class="chart-header">
+                    <h2 class="chart-title">Comparativa de precio — últimos 30 días</h2>
+                    <span class="chart-sub" id="cmpPriceLabel">Variación % desde el inicio del período</span>
+                </div>
+                <div class="chart-wrap" style="height:360px">
+                    <canvas id="cmpPriceChart"></canvas>
+                    <div class="loader" id="cmpPriceLoader">
+                        <div class="spinner"></div><span>Cargando…</span>
+                    </div>
+                </div>
+            </section>
+
+            <section class="chart-card">
+                <div class="chart-header">
+                    <h2 class="chart-title">Comparativa de volumen — últimos 30 días</h2>
+                    <span class="chart-sub">Volumen diario en USDT</span>
+                </div>
+                <div class="chart-wrap" style="height:300px">
+                    <canvas id="cmpVolChart"></canvas>
+                    <div class="loader" id="cmpVolLoader">
+                        <div class="spinner"></div><span>Cargando…</span>
+                    </div>
+                </div>
+            </section>
+
+            <section class="chart-card">
+                <div class="chart-header">
+                    <h2 class="chart-title">Resumen comparativo</h2>
+                </div>
+                <div class="cmp-table-wrap">
+                    <table class="cmp-table" id="cmpTable">
+                        <thead>
+                            <tr>
+                                <th>Par</th>
+                                <th>Precio actual</th>
+                                <th>Variación 30d</th>
+                                <th>Máximo 30d</th>
+                                <th>Mínimo 30d</th>
+                                <th>Vol. total 30d</th>
+                            </tr>
+                        </thead>
+                        <tbody id="cmpTableBody">
+                            <tr>
+                                <td colspan="6" class="table-empty">Seleccioná los pares y pulsá Comparar</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        </div><!-- /tab-compare -->
+
+        <!-- ════════════════════════════════════════════
+             TAB 3 — MAPA DE LIQUIDACIONES
+        ════════════════════════════════════════════ -->
+        <div id="tab-heatmap" class="tab-panel">
+
+            <!-- Controls row -->
+            <section class="controls hm-controls">
+                <div class="select-wrapper">
+                    <label for="hmSymbol">Par de futuros</label>
+                    <select id="hmSymbol">
+                        <option value="BTCUSDT">BTC / USDT</option>
+                        <option value="ETHUSDT">ETH / USDT</option>
+                        <option value="BNBUSDT">BNB / USDT</option>
+                        <option value="SOLUSDT">SOL / USDT</option>
+                        <option value="XRPUSDT">XRP / USDT</option>
+                        <option value="ADAUSDT">ADA / USDT</option>
+                        <option value="DOGEUSDT">DOGE / USDT</option>
+                        <option value="AVAXUSDT">AVAX / USDT</option>
+                    </select>
+                </div>
+
+                <!-- Leverage toggles -->
+                <div class="lev-group">
+                    <span class="lev-label">Apalancamiento</span>
+                    <div class="lev-pills" id="levPills">
+                        <button class="lev-pill active" data-lev="5">5×</button>
+                        <button class="lev-pill active" data-lev="10">10×</button>
+                        <button class="lev-pill active" data-lev="20">20×</button>
+                        <button class="lev-pill active" data-lev="50">50×</button>
+                        <button class="lev-pill active" data-lev="100">100×</button>
+                    </div>
+                </div>
+
+                <!-- Period selector -->
+                <div class="lev-group">
+                    <span class="lev-label">Periodo</span>
+                    <div class="lev-pills" id="hmPeriodPills">
+                        <button class="lev-pill" data-period="12h">12h</button>
+                        <button class="lev-pill" data-period="24h">24h</button>
+                        <button class="lev-pill" data-period="3d">3d</button>
+                        <button class="lev-pill" data-period="7d">7d</button>
+                        <button class="lev-pill active" data-period="30d">30d</button>
+                        <button class="lev-pill" data-period="90d">90d</button>
+                    </div>
+                </div>
+
+                <button id="hmLoadBtn" class="refresh-btn">
+                    <span class="btn-icon">⟳</span> Cargar
+                </button>
+            </section>
+
+            <!-- Info pills -->
+            <div class="hm-info-row">
+                <div class="hm-info-pill">
+                    <span class="hm-info-label">Precio actual</span>
+                    <span class="hm-info-val" id="hmCurrentPrice">—</span>
+                </div>
+                <div class="hm-info-pill">
+                    <span class="hm-info-label">Zona caliente long</span>
+                    <span class="hm-info-val hot" id="hmHotLong">—</span>
+                </div>
+                <div class="hm-info-pill">
+                    <span class="hm-info-label">Zona caliente short</span>
+                    <span class="hm-info-val cold" id="hmHotShort">—</span>
+                </div>
+                <div class="hm-info-pill">
+                    <span class="hm-info-label">Liq. total estimadas</span>
+                    <span class="hm-info-val" id="hmTotalLiq">—</span>
+                </div>
+            </div>
+
+            <!-- Heatmap canvas card -->
+            <section class="chart-card hm-card">
+                <div class="chart-header">
+                    <h2 class="chart-title">Mapa de calor de liquidaciones estimadas — 30 días</h2>
+                    <span class="chart-sub">Intensidad = concentración de liquidaciones por nivel de precio</span>
+                </div>
+                <div class="hm-wrap" id="hmWrap">
+                    <div class="hm-legend-bar">
+                        <span class="hm-leg-hi">213.43M</span>
+                        <div class="hm-grad"></div>
+                        <span class="hm-leg-lo">0</span>
+                    </div>
+                    <div class="hm-canvas-area">
+                        <canvas id="hmCanvas"></canvas>
+                        <canvas id="hmOverlay"></canvas>
+                        <div class="loader" id="hmLoader">
+                            <div class="spinner"></div><span>Calculando liquidaciones…</span>
+                        </div>
+                    </div>
+                    <div class="hm-profile-area">
+                        <canvas id="hmProfile"></canvas>
+                    </div>
+                    <div class="hm-y-axis" id="hmYAxis"></div>
+                </div>
+                <div class="hm-x-axis" id="hmXAxis"></div>
+                <!-- Tooltip -->
+                <div class="hm-tooltip" id="hmTooltip"></div>
+            </section>
+
+            <!-- Live liquidation feed (WebSocket) -->
+            <section class="chart-card">
+                <div class="chart-header">
+                    <h2 class="chart-title">Liquidaciones en tiempo real</h2>
+                    <div class="header-actions">
+                        <input type="text" id="liqSearch" placeholder="Filtrar par (ej: BTC)" class="hm-search-input">
+                        <span class="hm-ws-badge" id="hmWsBadge">⬤ Conectando…</span>
+                    </div>
+                </div>
+                <ul class="liq-feed" id="liqFeed">
+                    <li class="liq-feed-empty">Esperando liquidaciones en vivo...</li>
+                </ul>
+            </section>
+
+        </div><!-- /tab-heatmap -->
+
+    </main>
+
+    <footer class="footer">
+        <span>Datos obtenidos de la <a href="https://binance-docs.github.io/apidocs/" target="_blank" rel="noopener">API
+                pública de Binance</a></span>
+        <span id="lastUpdate"></span>
+    </footer>
+
+    <script src="app.js"></script>
+</body>
+
+</html>
